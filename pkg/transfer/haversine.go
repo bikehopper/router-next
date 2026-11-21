@@ -3,6 +3,7 @@ package transfer
 import (
 	"fmt"
 	"math"
+	"sort"
 
 	"gonum.org/v1/gonum/spatial/kdtree"
 
@@ -10,15 +11,60 @@ import (
 	"router/pkg/types"
 )
 
+const (
+	TransferRadiusMeters     = 500.0
+	metersPerDegreeLatitude  = 111_132.0
+	earthRadius              = 6_371_000
+	bikeSpeedMetersPerSecond = 5
+)
+
+func CalculateTransfers(
+	gtfsTransfers []gtfs.GTFSTransfer,
+	gtfsStops []gtfs.GTFSStop,
+	gtfsStopIdMap map[gtfs.GTFSStopID]types.StopID,
+) *TransferTable {
+	numStops := len(gtfsStops)
+	offsets := make([]uint32, numStops+1)
+
+	var transferTargets = make([]types.StopID, 0)
+
+	var transferWeights = make([]types.DualWeight, 0)
+
+	wrappedStops := make(ComparableStops, len(gtfsStops))
+	for i, stop := range gtfsStops {
+		wrappedStops[i] = ComparableStop{GTFSStop: stop}
+	}
+
+	tree := kdtree.New(wrappedStops, false)
+	keep := kdtree.NewDistKeeper(TransferRadiusMeters * TransferRadiusMeters)
+
+	for idx, stop := range wrappedStops {
+		keep.Heap = keep.Heap[:0]
+		tree.NearestSet(keep, stop)
+
+		numNeighbors := len(keep.Heap)
+		offsets[idx+1] = offsets[idx] + uint32(numNeighbors)
+
+		for _, neighborDist := range keep.Heap {
+			neighbor := neighborDist.Comparable.(ComparableStop).GTFSStop
+			transferTargets = append(transferTargets, gtfsStopIdMap[neighbor.GtfsId])
+			dist := math.Sqrt(neighborDist.Dist)
+			time := uint32(dist / bikeSpeedMetersPerSecond)
+			weight := types.DualWeight{RealTime: time, PenalizedCost: time}
+			transferWeights = append(transferWeights, weight)
+		}
+	}
+
+	return &TransferTable{
+		OffsetOfStop:    offsets,
+		TransferTarget:  transferTargets,
+		TransferWeights: transferWeights,
+	}
+}
+
 type ComparableStop struct {
 	gtfs.GTFSStop
 }
-
-const (
-	TransferRadiusMeters    = 500.0
-	metersPerDegreeLatitude = 111_132.0
-	earthRadius             = 6_371_000
-)
 
 func (s ComparableStop) Compare(b kdtree.Comparable, d kdtree.Dim) float64 {
 	t := b.(ComparableStop)
@@ -37,22 +83,26 @@ func (s ComparableStop) Dims() int { return 2 }
 
 func (s ComparableStop) Distance(b kdtree.Comparable) float64 {
 	t := b.(ComparableStop)
-	return haversineMeters(s.Lat, s.Lon, t.Lat, t.Lon)
+	hDist := haversineMeters(s.Lat, s.Lon, t.Lat, t.Lon)
+
+	return hDist * hDist
 }
 
-func CalculateTransfers(
-	gtfsTransfers []gtfs.GTFSTransfer,
-	gtfsStopIdMap map[gtfs.GTFSStopID]types.StopID,
-) *TransferTable {
-	numStops := len(gtfsStopIdMap)
+type ComparableStops []ComparableStop
 
-	offsets := make([]uint32, numStops+1)
+func (ss ComparableStops) Index(i int) kdtree.Comparable         { return ss[i] }
+func (ss ComparableStops) Len() int                              { return len(ss) }
+func (ss ComparableStops) Slice(start, end int) kdtree.Interface { return ss[start:end] }
+func (ss ComparableStops) Pivot(d kdtree.Dim) int {
+	sort.Slice(ss, func(i, j int) bool {
+		if d == 0 {
+			return ss[i].Lat < ss[j].Lat
+		}
 
-	return &TransferTable{
-		OffsetOfStop:    offsets,
-		TransferTarget:  make([]types.StopID, 0),
-		TransferWeights: make([]types.DualWeight, 0),
-	}
+		return ss[i].Lon < ss[j].Lon
+	})
+
+	return len(ss) / 2
 }
 
 func degreesToRadians(d float64) float64 {
