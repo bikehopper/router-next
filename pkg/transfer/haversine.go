@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"time"
 
 	"gonum.org/v1/gonum/spatial/kdtree"
 
@@ -23,6 +24,8 @@ func CalculateTransfers(
 	gtfsStops []gtfs.GTFSStop,
 	gtfsStopIdMap map[gtfs.GTFSStopID]types.StopID,
 ) *TransferTable {
+	start := time.Now()
+
 	numStops := len(gtfsStops)
 	offsets := make([]uint32, numStops+1)
 
@@ -36,16 +39,19 @@ func CalculateTransfers(
 	}
 
 	tree := kdtree.New(wrappedStops, false)
-	keep := kdtree.NewDistKeeper(TransferRadiusMeters * TransferRadiusMeters)
+	maxDistSq := TransferRadiusMeters * TransferRadiusMeters
+	keep := kdtree.NewDistKeeper(maxDistSq)
 
-	for idx, stop := range gtfsStops {
-		keep.Heap = keep.Heap[:0]
+	for stopIdx, stop := range gtfsStops {
+		keep.Heap = keep.Heap[:1]
+		keep.Heap[0] = kdtree.ComparableDist{Dist: maxDistSq}
+
 		tree.NearestSet(keep, ComparableStop{stop})
 
 		numNeighbors := len(keep.Heap)
-		offsets[idx+1] = offsets[idx] + uint32(numNeighbors)
+		offsets[stopIdx+1] = offsets[stopIdx] + uint32(numNeighbors)
 
-		for _, neighborDist := range keep.Heap {
+		for _, neighborDist := range keep.Heap[1:] {
 			neighbor := neighborDist.Comparable.(ComparableStop).GTFSStop
 			transferTargets = append(transferTargets, gtfsStopIdMap[neighbor.GtfsId])
 			dist := math.Sqrt(neighborDist.Dist)
@@ -54,6 +60,8 @@ func CalculateTransfers(
 			transferWeights = append(transferWeights, weight)
 		}
 	}
+
+	fmt.Printf("Found %d Haversine transfers. %s\n", len(transferWeights), time.Since(start))
 
 	return &TransferTable{
 		OffsetOfStop:    offsets,
