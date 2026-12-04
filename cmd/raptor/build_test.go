@@ -32,6 +32,7 @@ func TestRaptorBuild(t *testing.T) {
 	}
 
 	d1 := time.Date(2026, time.April, 9, 0, 0, 0, 0, time.UTC)
+
 	raptorTable1, err := raptor.BuildRaptorTable(gtfsTable, gtfs.TimeToGTFSDate(d1))
 	if err != nil {
 		t.Errorf("Rator Table generation failed")
@@ -40,6 +41,7 @@ func TestRaptorBuild(t *testing.T) {
 	assertSnapshotMatches(t, raptorTable1, d1.Format(time.DateOnly))
 
 	d2 := time.Date(2026, time.April, 20, 0, 0, 0, 0, time.UTC)
+
 	raptorTable2, err := raptor.BuildRaptorTable(gtfsTable, gtfs.TimeToGTFSDate(d2))
 	if err != nil {
 		t.Errorf("Rator Table generation failed")
