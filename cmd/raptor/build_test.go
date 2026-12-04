@@ -18,7 +18,7 @@ func assertSnapshotMatches(t *testing.T, rt *raptor.RaptorTable, snapshotId stri
 	bytes, err := os.ReadFile(fileName)
 
 	if (err == nil && string(bytes) != snapshot) || errors.Is(err, os.ErrNotExist) {
-		t.Errorf("%s.txt snapshot mismatch, regenrating", snapshotId)
+		t.Errorf("%s.txt snapshot mismatch, regenerating", snapshotId)
 		os.WriteFile(fileName, []byte(snapshot), 0644)
 	} else if err != nil {
 		log.Fatalln(err)
