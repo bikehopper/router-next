@@ -15,15 +15,26 @@ const (
 	TransferLeg
 )
 
-type Label struct {
-	Kind          LegKind
+type Label interface {
+	getBoardStopId() types.StopID
+}
+
+type TransitLabel struct {
 	RouteId       types.RouteID
 	TripIdx       uint32
 	BoardStopId   types.StopID
 	BoardStopIdx  StopIndex
 	AlightStopIdx StopIndex
-	Duration      types.Timestamp
 }
+
+func (l TransitLabel) getBoardStopId() types.StopID { return l.BoardStopId }
+
+type TransferLabel struct {
+	BoardStopId types.StopID
+	Duration    types.Timestamp
+}
+
+func (l TransferLabel) getBoardStopId() types.StopID { return l.BoardStopId }
 
 type Journey struct {
 	NumLegs     int
@@ -111,8 +122,7 @@ func (rt *RaptorTable) Route(start types.StopID, end types.StopID, startTime typ
 					if arrivalTime < rounds[round][currStopId] && arrivalTime < best[end] {
 						rounds[round][currStopId] = arrivalTime
 
-						parents[round][currStopId] = Label{
-							Kind:          TransitLeg,
+						parents[round][currStopId] = TransitLabel{
 							RouteId:       routeId,
 							TripIdx:       uint32(currentTripIdx),
 							BoardStopId:   boardStopId,
@@ -172,8 +182,7 @@ func (rt *RaptorTable) Route(start types.StopID, end types.StopID, startTime typ
 					rounds[round][target] = arrival
 					best[target] = arrival
 					stopsUpdatedByTransfer.Add(target)
-					parents[round][target] = Label{
-						Kind:        TransferLeg,
+					parents[round][target] = TransferLabel{
 						BoardStopId: stopId,
 						Duration:    transferTime,
 					}
@@ -213,7 +222,7 @@ func reconstructLegs(start, end types.StopID, round int, parents [][]Label) []La
 	for round > 0 && stop != start {
 		label := parents[round][stop]
 		legs = append(legs, label)
-		stop = label.BoardStopId
+		stop = label.getBoardStopId()
 		round--
 	}
 
