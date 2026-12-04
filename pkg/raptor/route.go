@@ -8,12 +8,21 @@ import (
 	"router/pkg/types"
 )
 
+type LegKind uint8
+
+const (
+	TransitLeg LegKind = iota
+	TransferLeg
+)
+
 type Label struct {
+	Kind          LegKind
 	RouteId       types.RouteID
 	TripIdx       uint32
 	BoardStopId   types.StopID
 	BoardStopIdx  StopIndex
 	AlightStopIdx StopIndex
+	Duration      types.Timestamp
 }
 
 type Journey struct {
@@ -54,6 +63,8 @@ func (rt *RaptorTable) Route(start types.StopID, end types.StopID, startTime typ
 	// we store which stops were updated in round k-1 so we can check if
 	// they enable new connections in round k
 	stopsUpdated := []types.StopID{start}
+
+	// TODO: walk to nearby stops from start
 
 	for round := 1; round <= MAX_ROUNDS; round++ {
 		// if no stops were updated last round, we are done
@@ -101,6 +112,7 @@ func (rt *RaptorTable) Route(start types.StopID, end types.StopID, startTime typ
 						rounds[round][currStopId] = arrivalTime
 
 						parents[round][currStopId] = Label{
+							Kind:          TransitLeg,
 							RouteId:       routeId,
 							TripIdx:       uint32(currentTripIdx),
 							BoardStopId:   boardStopId,
@@ -153,13 +165,18 @@ func (rt *RaptorTable) Route(start types.StopID, end types.StopID, startTime typ
 			nextOffset := rt.Transfers.OffsetOfStop[stopId+1]
 			for idx := offset; idx < nextOffset; idx++ {
 				target := rt.Transfers.TransferTarget[idx]
+				transferTime := types.Timestamp(rt.Transfers.TransferWeights[idx].RealTime)
 
-				arrival := rounds[round][stopId] + types.Timestamp(rt.Transfers.TransferWeights[idx].RealTime)
-				if arrival < best[target] {
+				arrival := rounds[round][stopId] + transferTime
+				if arrival < best[target] && arrival < best[end] {
 					rounds[round][target] = arrival
 					best[target] = arrival
 					stopsUpdatedByTransfer.Add(target)
-					// TODO: update parent for transfer leg
+					parents[round][target] = Label{
+						Kind:        TransferLeg,
+						BoardStopId: stopId,
+						Duration:    transferTime,
+					}
 				}
 			}
 		}

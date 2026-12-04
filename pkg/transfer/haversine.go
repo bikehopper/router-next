@@ -38,9 +38,9 @@ func CalculateTransfers(
 	tree := kdtree.New(wrappedStops, false)
 	keep := kdtree.NewDistKeeper(TransferRadiusMeters * TransferRadiusMeters)
 
-	for idx, stop := range wrappedStops {
+	for idx, stop := range gtfsStops {
 		keep.Heap = keep.Heap[:0]
-		tree.NearestSet(keep, stop)
+		tree.NearestSet(keep, ComparableStop{stop})
 
 		numNeighbors := len(keep.Heap)
 		offsets[idx+1] = offsets[idx] + uint32(numNeighbors)
