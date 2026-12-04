@@ -1,17 +1,40 @@
 package raptor
 
 import (
-	"router/pkg/types"
 	"slices"
+
+	mapset "github.com/deckarep/golang-set/v2"
+
+	"router/pkg/types"
 )
 
-type Label struct {
+type LegKind uint8
+
+const (
+	TransitLeg LegKind = iota
+	TransferLeg
+)
+
+type Label interface {
+	getBoardStopId() types.StopID
+}
+
+type TransitLabel struct {
 	RouteId       types.RouteID
 	TripIdx       uint32
 	BoardStopId   types.StopID
 	BoardStopIdx  StopIndex
 	AlightStopIdx StopIndex
 }
+
+func (l TransitLabel) getBoardStopId() types.StopID { return l.BoardStopId }
+
+type TransferLabel struct {
+	BoardStopId types.StopID
+	Duration    types.Timestamp
+}
+
+func (l TransferLabel) getBoardStopId() types.StopID { return l.BoardStopId }
 
 type Journey struct {
 	NumLegs     int
@@ -52,6 +75,8 @@ func (rt *RaptorTable) Route(start types.StopID, end types.StopID, startTime typ
 	// they enable new connections in round k
 	stopsUpdated := []types.StopID{start}
 
+	// TODO: walk to nearby stops from start
+
 	for round := 1; round <= MAX_ROUNDS; round++ {
 		// if no stops were updated last round, we are done
 		if len(stopsUpdated) == 0 {
@@ -75,7 +100,7 @@ func (rt *RaptorTable) Route(start types.StopID, end types.StopID, startTime typ
 		}
 
 		// the stops updated in this round to provide the updated set for the next round
-		var nextStopsUpdated []types.StopID
+		stopsUpdatedByRoute := mapset.NewSet[types.StopID]()
 
 		// traverse each route left to right
 		for routeId, firstStopIdx := range routeEarliestStop {
@@ -97,7 +122,7 @@ func (rt *RaptorTable) Route(start types.StopID, end types.StopID, startTime typ
 					if arrivalTime < rounds[round][currStopId] && arrivalTime < best[end] {
 						rounds[round][currStopId] = arrivalTime
 
-						parents[round][currStopId] = Label{
+						parents[round][currStopId] = TransitLabel{
 							RouteId:       routeId,
 							TripIdx:       uint32(currentTripIdx),
 							BoardStopId:   boardStopId,
@@ -108,7 +133,7 @@ func (rt *RaptorTable) Route(start types.StopID, end types.StopID, startTime typ
 						// over all rounds
 						if arrivalTime < best[currStopId] {
 							best[currStopId] = arrivalTime
-							nextStopsUpdated = append(nextStopsUpdated, currStopId)
+							stopsUpdatedByRoute.Add(currStopId)
 						}
 					}
 				}
@@ -140,11 +165,33 @@ func (rt *RaptorTable) Route(start types.StopID, end types.StopID, startTime typ
 			}
 		}
 
-		// TODO: use precomputed street network transfers to update
-		// the best[s] and rounds[k][s] entries and add to nextStopsUpdated
+		stopsUpdatedByTransfer := mapset.NewSet[types.StopID]()
+
+		// iterate over the stops updates and add all footpath transfers
+		// if that improves the best time for the transfer target
+		for stopId := range stopsUpdatedByRoute.Iter() {
+			offset := rt.Transfers.OffsetOfStop[stopId]
+
+			nextOffset := rt.Transfers.OffsetOfStop[stopId+1]
+			for idx := offset; idx < nextOffset; idx++ {
+				target := rt.Transfers.TransferTarget[idx]
+				transferTime := types.Timestamp(rt.Transfers.TransferWeights[idx].RealTime)
+
+				arrival := rounds[round][stopId] + transferTime
+				if arrival < best[target] && arrival < best[end] {
+					rounds[round][target] = arrival
+					best[target] = arrival
+					stopsUpdatedByTransfer.Add(target)
+					parents[round][target] = TransferLabel{
+						BoardStopId: stopId,
+						Duration:    transferTime,
+					}
+				}
+			}
+		}
 
 		// seed the next round with the updated stops for this round
-		stopsUpdated = nextStopsUpdated
+		stopsUpdated = stopsUpdatedByRoute.Union(stopsUpdatedByTransfer).ToSlice()
 	}
 
 	// if we never got to the destination, fail
@@ -175,7 +222,7 @@ func reconstructLegs(start, end types.StopID, round int, parents [][]Label) []La
 	for round > 0 && stop != start {
 		label := parents[round][stop]
 		legs = append(legs, label)
-		stop = label.BoardStopId
+		stop = label.getBoardStopId()
 		round--
 	}
 

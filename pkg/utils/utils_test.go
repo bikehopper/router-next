@@ -9,6 +9,7 @@ func TestSnapshotStr(t *testing.T) {
 	lessThanLineWidth := make([]uint32, 6)
 
 	formatted1 := SnapshotStr(lessThanLineWidth)
+
 	expected1 := "0,0,0,0,0,0"
 	if formatted1 != expected1 {
 		t.Errorf("got:\n%s\nexpected:%s", formatted1, expected1)
@@ -18,6 +19,7 @@ func TestSnapshotStr(t *testing.T) {
 	moreThanLineWidth := make([]uint32, 44)
 
 	formatted2 := SnapshotStr(moreThanLineWidth[:])
+
 	expected2 :=
 		`0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0

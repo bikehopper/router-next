@@ -52,10 +52,11 @@ type GTFSServiceException struct {
 }
 
 type GTFSStop struct {
-	GtfsId GTFSStopID
-	Name   string
-	Lat    float64
-	Lon    float64
+	GtfsId       GTFSStopID
+	Name         string
+	LocationType uint32
+	Lat          float64
+	Lon          float64
 }
 
 type GTFSStopTime struct {

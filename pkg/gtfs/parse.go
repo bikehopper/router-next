@@ -69,8 +69,9 @@ func ParseGtfs(zipFilePath string) (*GTFSTable, error) {
 }
 
 type RowParser[T any] func(colGetter func(string) string) (*T, error)
+type RowFilter[T any] func(T) bool
 
-func parseCSVFile[T any](f *zip.File, parser RowParser[T]) ([]T, time.Duration, error) {
+func parseCSVFile[T any](f *zip.File, parser RowParser[T], filter RowFilter[T]) ([]T, time.Duration, error) {
 	start := time.Now()
 
 	if f == nil {
@@ -126,7 +127,9 @@ func parseCSVFile[T any](f *zip.File, parser RowParser[T]) ([]T, time.Duration, 
 			continue
 		}
 
-		results = append(results, *parsedValue)
+		if filter == nil || filter(*parsedValue) {
+			results = append(results, *parsedValue)
+		}
 	}
 
 	return results, time.Since(start), nil
@@ -147,7 +150,7 @@ func parseRoutes(f *zip.File) ([]GTFSRoute, error) {
 			RouteType:    routeType,
 			Color:        colGetter("route_color"),
 		}, nil
-	})
+	}, nil)
 	if err == nil {
 		fmt.Printf("Found %d routes. %s\n", len(routes), dur)
 	}
@@ -163,7 +166,7 @@ func parseTrips(f *zip.File) ([]GTFSTrip, error) {
 			GtfsServiceId: GTFSServiceID(colGetter("service_id")),
 			Headsign:      colGetter("trip_headsign"),
 		}, nil
-	})
+	}, nil)
 	if err == nil {
 		fmt.Printf("Found %d trips. %s\n", len(trips), dur)
 	}
@@ -188,7 +191,7 @@ func parseCalendar(f *zip.File) ([]GTFSService, error) {
 			StartDate:   GTFSDate(colGetter("start_date")),
 			EndDate:     GTFSDate(colGetter("end_date")),
 		}, nil
-	})
+	}, nil)
 	if err == nil {
 		fmt.Printf("Found %d services. %s\n", len(services), dur)
 	}
@@ -208,7 +211,7 @@ func parseCalendarDates(f *zip.File) ([]GTFSServiceException, error) {
 			Date:          GTFSDate(colGetter("date")),
 			ExceptionType: GTFSServiceExceptionType(exceptionType),
 		}, nil
-	})
+	}, nil)
 	if err == nil {
 		fmt.Printf("Found %d service exceptions. %s\n", len(serviceExceptions), dur)
 	}
@@ -228,12 +231,20 @@ func parseStops(f *zip.File) ([]GTFSStop, error) {
 			return nil, fmt.Errorf("failed to parse stop_lon: %w", err)
 		}
 
+		locationType, err := parseUint32(colGetter("location_type"))
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse location_type: %w", err)
+		}
+
 		return &GTFSStop{
-			GtfsId: GTFSStopID(colGetter("stop_id")),
-			Name:   colGetter("stop_name"),
-			Lat:    lat,
-			Lon:    lon,
+			GtfsId:       GTFSStopID(colGetter("stop_id")),
+			Name:         colGetter("stop_name"),
+			LocationType: locationType,
+			Lat:          lat,
+			Lon:          lon,
 		}, nil
+	}, func(stop GTFSStop) bool {
+		return stop.LocationType == 0
 	})
 	if err == nil {
 		fmt.Printf("Found %d stops. %s\n", len(stops), dur)
@@ -266,7 +277,7 @@ func parseStopTimes(f *zip.File) ([]GTFSStopTime, error) {
 			DepartureTime: types.Timestamp(departureTime),
 			StopSequence:  stopSequence,
 		}, nil
-	})
+	}, nil)
 	if err == nil {
 		fmt.Printf("Found %d stop times. %s\n", len(stopTimes), dur)
 	}
@@ -293,9 +304,9 @@ func parseTransfers(f *zip.File) ([]GTFSTransfer, error) {
 			TransferType:    transferType,
 			MinTransferTime: minTransferTime,
 		}, nil
-	})
+	}, nil)
 	if err == nil {
-		fmt.Printf("Found %d transfers. %s\n", len(transfers), dur)
+		fmt.Printf("Found %d GTFS transfers. %s\n", len(transfers), dur)
 	}
 
 	return transfers, err

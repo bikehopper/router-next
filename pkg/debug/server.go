@@ -24,6 +24,7 @@ func buildTables(gtfsPath string) (*gtfs.GTFSTable, *raptor.RaptorTable) {
 		fmt.Fprintf(os.Stderr, "%v", err)
 		os.Exit(1)
 	}
+
 	return gtfsTable, raptorTable
 }
 
@@ -37,6 +38,7 @@ func StartServer(port string, gtfsPath string) {
 	// Serve route stop ids
 	http.HandleFunc("/routes/{routeId}/stops", func(w http.ResponseWriter, r *http.Request) {
 		routeIdStr := r.PathValue("routeId")
+
 		routeId, err := strconv.ParseUint(routeIdStr, 10, 32)
 		if err != nil {
 			http.Error(w, "invalid route id", http.StatusBadRequest)
@@ -53,10 +55,12 @@ func StartServer(port string, gtfsPath string) {
 			http.ServeFile(w, r, "static/index.html")
 			return
 		}
+
 		fs.ServeHTTP(w, r)
 	})
 
 	fmt.Printf("Starting server on port %s \n", port)
+
 	if err := http.ListenAndServe(":"+port, nil); err != nil {
 		fmt.Printf("Server failed: %v\n", err)
 	}
