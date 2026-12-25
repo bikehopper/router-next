@@ -51,7 +51,7 @@ func StartServer(port string, gtfsPath string) {
 		json.NewEncoder(w).Encode(stops)
 	})
 
-	// Serve route stop ids
+	// Serve routes
 	http.HandleFunc("/route/{startId}/{endId}", func(w http.ResponseWriter, r *http.Request) {
 		gtfsStartId := gtfs.GTFSStopID(r.PathValue("startId"))
 		gtfsEndId := gtfs.GTFSStopID(r.PathValue("endId"))
@@ -62,14 +62,21 @@ func StartServer(port string, gtfsPath string) {
 			return
 		}
 
+		json.NewEncoder(w).Encode(startStop)
+
 		endStop, ok := gtfsTable.StopsById[gtfsEndId]
 		if !ok {
 			http.Error(w, "invalid end id", http.StatusBadRequest)
 			return
 		}
 
+		json.NewEncoder(w).Encode(endStop)
+
 		legs := raptorTable.Route(startStop.IndexId, endStop.IndexId, 0)
 		json.NewEncoder(w).Encode(legs)
+
+		route := raptorTable.Routes[703]
+		json.NewEncoder(w).Encode(route)
 	})
 
 	// Serve Index

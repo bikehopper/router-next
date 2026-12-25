@@ -51,7 +51,7 @@ func ParseGtfs(zipFilePath string) (*GTFSTable, error) {
 	}
 
 	table := GTFSTable{
-		routes:            routes,
+		Routes:            routes,
 		Stops:             stops,
 		Trips:             trips,
 		Services:          services,

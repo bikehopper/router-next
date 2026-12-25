@@ -95,7 +95,7 @@ type GTFSStopEntry struct {
 }
 
 type GTFSTable struct {
-	routes            []GTFSRoute
+	Routes            []GTFSRoute
 	Trips             []GTFSTrip
 	Services          []GTFSService
 	ServiceExceptions []GTFSServiceException

@@ -1,6 +1,7 @@
 package raptor
 
 import (
+	"fmt"
 	"slices"
 
 	mapset "github.com/deckarep/golang-set/v3"
@@ -45,6 +46,8 @@ type Journey struct {
 const MAX_ROUNDS = 10
 
 func (rt *RaptorTable) Route(start types.StopID, end types.StopID, startTime types.Timestamp) []Journey {
+	fmt.Printf("start %d, end %d\n", start, end)
+
 	numStops := rt.NumStops()
 
 	// parents[k][s]: the label preceding rounds[k][s] for route reconstruction
@@ -173,9 +176,14 @@ func (rt *RaptorTable) Route(start types.StopID, end types.StopID, startTime typ
 			offset := rt.Transfers.OffsetOfStop[stopId]
 
 			nextOffset := rt.Transfers.OffsetOfStop[stopId+1]
+
 			for idx := offset; idx < nextOffset; idx++ {
 				target := rt.Transfers.TransferTarget[idx]
 				transferTime := types.Timestamp(rt.Transfers.TransferWeights[idx].RealTime)
+
+				if target == end || target == 1540 {
+					fmt.Printf("stop %d, target %d, time %d\n", stopId, target, transferTime)
+				}
 
 				arrival := rounds[round][stopId] + transferTime
 				if arrival < best[target] && arrival < best[end] {
@@ -223,7 +231,11 @@ func reconstructLegs(start, end types.StopID, round int, parents [][]Label) []La
 		label := parents[round][stop]
 		legs = append(legs, label)
 		stop = label.getBoardStopId()
-		round--
+
+		_, ok := label.(TransitLabel)
+		if ok {
+			round--
+		}
 	}
 
 	slices.Reverse(legs)
