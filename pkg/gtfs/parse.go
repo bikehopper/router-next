@@ -60,6 +60,7 @@ func ParseGtfs(zipFilePath string) (*GTFSTable, error) {
 		Transfers:         transfers,
 
 		RoutesById:                  routesById(routes),
+		StopsById:                   stopsById(stops),
 		servicesById:                servicesById(services),
 		serviceExceptionsByDateById: serviceExceptionsByDateById(serviceExceptions),
 	}

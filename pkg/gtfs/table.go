@@ -84,6 +84,16 @@ type GTFSTransfer struct {
 	MinTransferTime uint32
 }
 
+type GTFSRouteEntry struct {
+	IndexId types.RouteID
+	Route   *GTFSRoute
+}
+
+type GTFSStopEntry struct {
+	IndexId types.StopID
+	Stop    *GTFSStop
+}
+
 type GTFSTable struct {
 	routes            []GTFSRoute
 	Trips             []GTFSTrip
@@ -93,7 +103,8 @@ type GTFSTable struct {
 	StopTimes         []GTFSStopTime
 	Transfers         []GTFSTransfer
 
-	RoutesById                  map[GTFSRouteID]*GTFSRoute
+	RoutesById                  map[GTFSRouteID]GTFSRouteEntry
+	StopsById                   map[GTFSStopID]GTFSStopEntry
 	servicesById                map[GTFSServiceID]*GTFSService
 	serviceExceptionsByDateById map[GTFSServiceID]map[GTFSDate]GTFSServiceExceptionType
 }

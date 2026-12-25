@@ -5,11 +5,12 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"time"
+
 	"router/pkg/gtfs"
 	"router/pkg/raptor"
 	"router/pkg/types"
 	"router/pkg/utils"
-	"time"
 )
 
 func buildTables(gtfsPath string) (*gtfs.GTFSTable, *raptor.RaptorTable) {
@@ -29,7 +30,7 @@ func buildTables(gtfsPath string) (*gtfs.GTFSTable, *raptor.RaptorTable) {
 }
 
 func StartServer(port string, gtfsPath string) {
-	_, raptorTable := buildTables(gtfsPath)
+	gtfsTable, raptorTable := buildTables(gtfsPath)
 
 	// Serve Static Files
 	fs := http.FileServer(http.Dir("./static"))
@@ -37,36 +38,37 @@ func StartServer(port string, gtfsPath string) {
 
 	// Serve route stop ids
 	http.HandleFunc("/routes/{routeId}/stops", func(w http.ResponseWriter, r *http.Request) {
-		routeIdStr := r.PathValue("routeId")
+		gtfsRouteId := gtfs.GTFSRouteID(r.PathValue("routeId"))
+		route, ok := gtfsTable.RoutesById[gtfsRouteId]
 
-		routeId, err := utils.ParseUint32(routeIdStr)
-		if err != nil {
+		if !ok {
 			http.Error(w, "invalid route id", http.StatusBadRequest)
 			return
 		}
 
-		stopIds := raptorTable.StopsForRoute(types.RouteID(routeId))
-		json.NewEncoder(w).Encode(stopIds)
+		stopIds := raptorTable.StopsForRoute(route.IndexId)
+		stops := utils.Map(stopIds, func(stopId types.StopID) gtfs.GTFSStop { return gtfsTable.Stops[stopId] })
+		json.NewEncoder(w).Encode(stops)
 	})
 
 	// Serve route stop ids
 	http.HandleFunc("/route/{startId}/{endId}", func(w http.ResponseWriter, r *http.Request) {
-		startIdStr := r.PathValue("startId")
-		endIdStr := r.PathValue("endId")
+		gtfsStartId := gtfs.GTFSStopID(r.PathValue("startId"))
+		gtfsEndId := gtfs.GTFSStopID(r.PathValue("endId"))
 
-		startId, err := utils.ParseUint32(startIdStr)
-		if err != nil {
+		startStop, ok := gtfsTable.StopsById[gtfsStartId]
+		if !ok {
 			http.Error(w, "invalid start id", http.StatusBadRequest)
 			return
 		}
 
-		endId, err := utils.ParseUint32(endIdStr)
-		if err != nil {
+		endStop, ok := gtfsTable.StopsById[gtfsEndId]
+		if !ok {
 			http.Error(w, "invalid end id", http.StatusBadRequest)
 			return
 		}
 
-		legs := raptorTable.Route(types.StopID(startId), types.StopID(endId), 0)
+		legs := raptorTable.Route(startStop.IndexId, endStop.IndexId, 0)
 		json.NewEncoder(w).Encode(legs)
 	})
 

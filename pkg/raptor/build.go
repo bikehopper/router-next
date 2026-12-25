@@ -191,7 +191,7 @@ func groupRaptorRoutes(raptorTrips []RaptorTrip) []RaptorRoute {
 
 func iterateOverRaptorRoutes(
 	raptorRoutes []RaptorRoute,
-	routeMap map[gtfs.GTFSRouteID]*gtfs.GTFSRoute,
+	routeMap map[gtfs.GTFSRouteID]gtfs.GTFSRouteEntry,
 	gtfsTrips []gtfs.GTFSTrip,
 	numStops int,
 ) ([]gtfs.GTFSRoute, []types.StopID, []gtfs.GTFSTrip, []StopEvent, RouteStopOffsets,
@@ -214,7 +214,7 @@ func iterateOverRaptorRoutes(
 	for routeId, route := range raptorRoutes {
 		firstTripId := route.trips[0][0].tripId
 		firstTrip := gtfsTrips[firstTripId]
-		gtfsRoute := *routeMap[firstTrip.GtfsRouteId]
+		gtfsRoute := *routeMap[firstTrip.GtfsRouteId].Route
 		routes[routeId] = gtfsRoute
 
 		firstStopIdOfRoute[routeId] = uint32(len(stopIdsByRoute))
