@@ -18,7 +18,7 @@ func assertSnapshotMatches(t *testing.T, rt *raptor.RaptorTable, snapshotId stri
 	bytes, err := os.ReadFile(fileName)
 
 	if (err == nil && string(bytes) != snapshot) || errors.Is(err, os.ErrNotExist) {
-		t.Errorf("%s.txt snapshot mismatch, regenrating", snapshotId)
+		t.Errorf("%s.txt snapshot mismatch, regenerating", snapshotId)
 		os.WriteFile(fileName, []byte(snapshot), 0644)
 	} else if err != nil {
 		log.Fatalln(err)
@@ -32,6 +32,7 @@ func TestRaptorBuild(t *testing.T) {
 	}
 
 	d1 := time.Date(2026, time.April, 9, 0, 0, 0, 0, time.UTC)
+
 	raptorTable1, err := raptor.BuildRaptorTable(gtfsTable, gtfs.TimeToGTFSDate(d1))
 	if err != nil {
 		t.Errorf("Rator Table generation failed")
@@ -40,6 +41,7 @@ func TestRaptorBuild(t *testing.T) {
 	assertSnapshotMatches(t, raptorTable1, d1.Format(time.DateOnly))
 
 	d2 := time.Date(2026, time.April, 20, 0, 0, 0, 0, time.UTC)
+
 	raptorTable2, err := raptor.BuildRaptorTable(gtfsTable, gtfs.TimeToGTFSDate(d2))
 	if err != nil {
 		t.Errorf("Rator Table generation failed")

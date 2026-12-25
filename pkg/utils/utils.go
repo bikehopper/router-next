@@ -43,6 +43,7 @@ func SnapshotStr[T uint32 | types.StopID](arr []T) string {
 	rows := make([]string, numRows)
 	for rowIdx := range numRows {
 		start := rowIdx * SnapshotLineWidth
+
 		var end int
 		if rowIdx == numRows-1 {
 			end = start + lastRowLength
@@ -58,6 +59,8 @@ func SnapshotStr[T uint32 | types.StopID](arr []T) string {
 		rowStr := strings.Join(row, ",")
 		rows[rowIdx] = rowStr
 	}
+
 	str := strings.Join(rows, "\n")
+
 	return str
 }
