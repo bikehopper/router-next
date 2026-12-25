@@ -8,7 +8,7 @@ import (
 	"router/pkg/gtfs"
 	"router/pkg/raptor"
 	"router/pkg/types"
-	"strconv"
+	"router/pkg/utils"
 	"time"
 )
 
@@ -39,7 +39,7 @@ func StartServer(port string, gtfsPath string) {
 	http.HandleFunc("/routes/{routeId}/stops", func(w http.ResponseWriter, r *http.Request) {
 		routeIdStr := r.PathValue("routeId")
 
-		routeId, err := strconv.ParseUint(routeIdStr, 10, 32)
+		routeId, err := utils.ParseUint32(routeIdStr)
 		if err != nil {
 			http.Error(w, "invalid route id", http.StatusBadRequest)
 			return
@@ -47,6 +47,27 @@ func StartServer(port string, gtfsPath string) {
 
 		stopIds := raptorTable.StopsForRoute(types.RouteID(routeId))
 		json.NewEncoder(w).Encode(stopIds)
+	})
+
+	// Serve route stop ids
+	http.HandleFunc("/route/{startId}/{endId}", func(w http.ResponseWriter, r *http.Request) {
+		startIdStr := r.PathValue("startId")
+		endIdStr := r.PathValue("endId")
+
+		startId, err := utils.ParseUint32(startIdStr)
+		if err != nil {
+			http.Error(w, "invalid start id", http.StatusBadRequest)
+			return
+		}
+
+		endId, err := utils.ParseUint32(endIdStr)
+		if err != nil {
+			http.Error(w, "invalid end id", http.StatusBadRequest)
+			return
+		}
+
+		legs := raptorTable.Route(types.StopID(startId), types.StopID(endId), 0)
+		json.NewEncoder(w).Encode(legs)
 	})
 
 	// Serve Index

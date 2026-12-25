@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"router/pkg/types"
+	"router/pkg/utils"
 )
 
 func ParseGtfs(zipFilePath string) (*GTFSTable, error) {
@@ -137,7 +138,7 @@ func parseCSVFile[T any](f *zip.File, parser RowParser[T], filter RowFilter[T]) 
 
 func parseRoutes(f *zip.File) ([]GTFSRoute, error) {
 	routes, dur, err := parseCSVFile(f, func(colGetter func(string) string) (*GTFSRoute, error) {
-		routeType, err := parseUint32(colGetter("route_type"))
+		routeType, err := utils.ParseUint32(colGetter("route_type"))
 		if err != nil {
 			return nil, fmt.Errorf("failed to parse route_type: %w", err)
 		}
@@ -177,13 +178,13 @@ func parseTrips(f *zip.File) ([]GTFSTrip, error) {
 func parseCalendar(f *zip.File) ([]GTFSService, error) {
 	services, dur, err := parseCSVFile(f, func(colGetter func(string) string) (*GTFSService, error) {
 		activeOnDay := make([]bool, 7)
-		activeOnDay[time.Monday] = parseBool(colGetter("monday"))
-		activeOnDay[time.Tuesday] = parseBool(colGetter("tuesday"))
-		activeOnDay[time.Wednesday] = parseBool(colGetter("wednesday"))
-		activeOnDay[time.Thursday] = parseBool(colGetter("thursday"))
-		activeOnDay[time.Friday] = parseBool(colGetter("friday"))
-		activeOnDay[time.Saturday] = parseBool(colGetter("saturday"))
-		activeOnDay[time.Sunday] = parseBool(colGetter("sunday"))
+		activeOnDay[time.Monday] = utils.ParseBool(colGetter("monday"))
+		activeOnDay[time.Tuesday] = utils.ParseBool(colGetter("tuesday"))
+		activeOnDay[time.Wednesday] = utils.ParseBool(colGetter("wednesday"))
+		activeOnDay[time.Thursday] = utils.ParseBool(colGetter("thursday"))
+		activeOnDay[time.Friday] = utils.ParseBool(colGetter("friday"))
+		activeOnDay[time.Saturday] = utils.ParseBool(colGetter("saturday"))
+		activeOnDay[time.Sunday] = utils.ParseBool(colGetter("sunday"))
 
 		return &GTFSService{
 			GtfsId:      GTFSServiceID(colGetter("service_id")),
@@ -221,17 +222,17 @@ func parseCalendarDates(f *zip.File) ([]GTFSServiceException, error) {
 
 func parseStops(f *zip.File) ([]GTFSStop, error) {
 	stops, dur, err := parseCSVFile(f, func(colGetter func(string) string) (*GTFSStop, error) {
-		lat, err := parseFloat64(colGetter("stop_lat"))
+		lat, err := utils.ParseFloat64(colGetter("stop_lat"))
 		if err != nil {
 			return nil, fmt.Errorf("failed to parse stop_lat: %w", err)
 		}
 
-		lon, err := parseFloat64(colGetter("stop_lon"))
+		lon, err := utils.ParseFloat64(colGetter("stop_lon"))
 		if err != nil {
 			return nil, fmt.Errorf("failed to parse stop_lon: %w", err)
 		}
 
-		locationType, err := parseUint32(colGetter("location_type"))
+		locationType, err := utils.ParseUint32(colGetter("location_type"))
 		if err != nil {
 			return nil, fmt.Errorf("failed to parse location_type: %w", err)
 		}
@@ -265,7 +266,7 @@ func parseStopTimes(f *zip.File) ([]GTFSStopTime, error) {
 			return nil, fmt.Errorf("failed to parse departure_time: %w", err)
 		}
 
-		stopSequence, err := parseUint32(colGetter("stop_sequence"))
+		stopSequence, err := utils.ParseUint32(colGetter("stop_sequence"))
 		if err != nil {
 			return nil, fmt.Errorf("failed to parse stop_sequence: %w", err)
 		}
@@ -287,12 +288,12 @@ func parseStopTimes(f *zip.File) ([]GTFSStopTime, error) {
 
 func parseTransfers(f *zip.File) ([]GTFSTransfer, error) {
 	transfers, dur, err := parseCSVFile(f, func(colGetter func(string) string) (*GTFSTransfer, error) {
-		transferType, err := parseUint32(colGetter("transfer_type"))
+		transferType, err := utils.ParseUint32(colGetter("transfer_type"))
 		if err != nil {
 			return nil, fmt.Errorf("failed to parse transfer_type: %w", err)
 		}
 
-		minTransferTime, err := parseUint32(colGetter("min_transfer_time"))
+		minTransferTime, err := utils.ParseUint32(colGetter("min_transfer_time"))
 		if err != nil {
 			return nil, fmt.Errorf("failed to parse min_transfer_time: %w", err)
 		}
