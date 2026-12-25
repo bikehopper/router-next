@@ -51,10 +51,20 @@ type GTFSServiceException struct {
 	ExceptionType GTFSServiceExceptionType
 }
 
+type GTFSLocationType int
+
+const (
+	STOP GTFSLocationType = iota
+	STATION
+	ENTRANCE_EXIT
+	GENERIC_LOCATION
+	BOARDING_AREA
+)
+
 type GTFSStop struct {
 	GtfsId       GTFSStopID
 	Name         string
-	LocationType uint32
+	LocationType GTFSLocationType
 	Lat          float64
 	Lon          float64
 }

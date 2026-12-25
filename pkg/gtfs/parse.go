@@ -239,12 +239,12 @@ func parseStops(f *zip.File) ([]GTFSStop, error) {
 		return &GTFSStop{
 			GtfsId:       GTFSStopID(colGetter("stop_id")),
 			Name:         colGetter("stop_name"),
-			LocationType: locationType,
+			LocationType: GTFSLocationType(locationType),
 			Lat:          lat,
 			Lon:          lon,
 		}, nil
 	}, func(stop GTFSStop) bool {
-		return stop.LocationType == 0
+		return stop.LocationType == STOP
 	})
 	if err == nil {
 		fmt.Printf("Found %d stops. %s\n", len(stops), dur)

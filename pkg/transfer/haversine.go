@@ -55,7 +55,7 @@ func CalculateTransfers(
 			neighbor := neighborDist.Comparable.(ComparableStop).GTFSStop
 			transferTargets = append(transferTargets, gtfsStopIdMap[neighbor.GtfsId])
 			dist := math.Sqrt(neighborDist.Dist)
-			time := uint32(dist / bikeSpeedMetersPerSecond)
+			time := uint32(math.Round(dist / bikeSpeedMetersPerSecond))
 			weight := types.DualWeight{RealTime: time, PenalizedCost: time}
 			transferWeights = append(transferWeights, weight)
 		}
